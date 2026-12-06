@@ -3,8 +3,8 @@ import { CONFIG } from "./config.js";
 export class CommandController {
   constructor({ sendMovementFn, onStateChange, onLog }) {
     this.sendMovementFn = sendMovementFn;
-    this.onStateChange = onStateChange || (() => {});
-    this.onLog = onLog || (() => {});
+    this.onStateChange = onStateChange || (() => { });
+    this.onLog = onLog || (() => { });
 
     this.realMode = false;
     this.vehicleId = null;
@@ -177,8 +177,8 @@ export class CommandController {
   }
 
   _scheduleAutoStop(code, durationMs) {
-    // Códigos de movimiento continuo (1..10) regresan a DETENIDO (13) al cumplir duracion_ms
-    if (code >= 1 && code <= 10 && Number(durationMs) > 0) {
+    const continuousCodes = new Set([1, 2, 3, 4, 9, 10, 11, 12]);
+    if (continuousCodes.has(Number(code)) && Number(durationMs) > 0) {
       this.activeTimer = setTimeout(() => {
         this.stopDirect(`Fin de duración acotada (${durationMs} ms).`);
       }, Number(durationMs));
