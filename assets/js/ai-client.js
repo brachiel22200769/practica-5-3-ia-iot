@@ -57,4 +57,50 @@ export class AiClient {
       clearTimeout(timer);
     }
   }
+  async interpretText({ texto, provider }) {
+    const token = this.api.getToken();
+    if (!token) {
+      return {
+        ok: false,
+        status: 401,
+        data: { detail: "Inicia sesión antes de activar el asistente inteligente." },
+        latencyMs: 0,
+      };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const t0 = performance.now();
+
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/voice/interpret-text`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+        },
+        body: JSON.stringify({ texto, provider }),
+        signal: controller.signal,
+      });
+      const latencyMs = Math.round(performance.now() - t0);
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, data, latencyMs };
+    } catch (err) {
+      const latencyMs = Math.round(performance.now() - t0);
+      const isTimeout = err?.name === "AbortError";
+      return {
+        ok: false,
+        status: 0,
+        data: {
+          detail: isTimeout
+            ? "Tiempo de espera agotado al consultar el asistente IA."
+            : "Error de red al consultar el asistente IA.",
+        },
+        latencyMs,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 }

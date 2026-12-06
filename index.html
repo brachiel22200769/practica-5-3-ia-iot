@@ -191,6 +191,36 @@
         </div>
       </section>
     </div>
+
+    <!-- Asistente Inteligente Manos Libres -->
+        <div class="card panel-card border-info">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-info">🤖 Asistente Inteligente ("Dora" · Auto)</span>
+            <span id="badgeAssistantState" class="badge text-bg-secondary">Inactivo</span>
+          </div>
+          <div class="card-body">
+            <p class="small text-secondary mb-2">
+              Escucha de forma continua. Al decir <strong>"Dora ..."</strong>, interpreta y <strong>ejecuta sin confirmación manual</strong> (respeta Modo Local / Envío Real).
+            </p>
+
+            <div class="mb-2">
+              <span class="small text-secondary d-block">Escuchando en vivo:</span>
+              <p id="txtAssistantLive" class="mb-0 small text-light bg-black rounded p-2 border border-secondary">
+                Asistente apagado.
+              </p>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+              <button type="button" id="btnToggleAssistant" class="btn btn-info btn-sm fw-bold flex-fill">
+                🤖 Activar Asistente "Dora"
+              </button>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="chkAssistantVoice" checked />
+                <label class="form-check-label small" for="chkAssistantVoice">🔊 Voz</label>
+              </div>
+            </div>
+          </div>
+        </div>
   </main>
 
   <footer class="text-center text-secondary small py-3 border-top border-secondary mt-3">

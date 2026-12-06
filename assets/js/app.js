@@ -5,6 +5,7 @@ import { WsClient } from "./ws-client.js";
 import { AudioManager } from "./audio-manager.js";
 import { CommandController } from "./command-controller.js";
 import { UI } from "./ui.js";
+import { AssistantManager } from "./assistant-manager.js";
 
 const ui = new UI();
 const api = new ApiClient();
@@ -94,6 +95,60 @@ const audioManager = new AudioManager({
   },
 });
 
+const assistant = new AssistantManager({
+  onStatus: (st) => {
+    ui.setAssistantState(st);
+    if (st === "idle") ui.setAssistantLive("Asistente apagado.");
+    if (st === "listening") ui.setAssistantLive('Escuchando... di "Dora" seguido de un comando.');
+  },
+  onHeard: (text, isFinal) => {
+    ui.setAssistantLive(isFinal ? `🗣️ "${text}"` : `… ${text}`);
+  },
+  onError: (msg) => {
+    ui.log(`[ASISTENTE] ${msg}`, "err");
+    ui.setAssistantLive(msg);
+  },
+  onWakeCommand: async (phrase) => {
+    const provider = ui.el.selectProvider.value;
+    assistant.setBusy(true);
+    ui.setIaStatus("warn", `Asistente (${provider})...`);
+    ui.log(`[ASISTENTE] Activado por "${CONFIG.WAKE_WORD}": "${phrase}"`, "ia");
+
+    const res = await aiClient.interpretText({ texto: phrase, provider });
+    ui.setLatency(res.latencyMs);
+
+    if (!res.ok) {
+      ui.setIaStatus("err", `HTTP ${res.status || "ERR"}`);
+      ui.log(`[ASISTENTE ERROR HTTP ${res.status}] ${res.data?.detail || "Error IA"}`, "err");
+      assistant.setBusy(false);
+      return;
+    }
+
+    const proposal = res.data;
+    state.lastProposalData = proposal;
+    const verdict = controller.receiveProposal(proposal);
+    ui.setIaStatus(verdict.accepted ? "ok" : "warn", `${proposal.proveedor.toUpperCase()} · ${proposal.latencia_ms} ms`);
+
+    if (!verdict.accepted) {
+      ui.renderProposal(proposal, false);
+      ui.log(`[ASISTENTE RECHAZADO] ${proposal.motivo}`, "warn");
+      assistant.speak("Orden rechazada");
+      assistant.setBusy(false);
+      return;
+    }
+
+    // Ejecución automática sin confirmación manual
+    ui.renderProposal(proposal, false);
+    ui.log(`[ASISTENTE AUTO] Ejecutando código ${proposal.codigo} (${proposal.comando_nombre}) sin confirmación.`, "ok");
+    const execRes = await controller.confirmProposal();
+    if (execRes.latencyMs !== undefined) ui.setLatency(execRes.latencyMs);
+    if (execRes.ok) {
+      assistant.speak(`Ejecutando ${proposal.comando_nombre.toLowerCase()}`);
+    }
+    assistant.setBusy(false);
+  },
+});
+
 async function checkHealth() {
   const res = await api.health();
   if (res.ok && res.data) {
@@ -119,6 +174,7 @@ async function selectVehicle(vehicleId) {
 }
 
 function clearSessionUI() {
+  assistant.stop();
   audioManager.cancel();
   wsClient.disconnect();
   api.setToken(null);
@@ -199,6 +255,7 @@ ui.el.btnRecord.addEventListener("click", () => {
     ui.log("Inicia sesión primero para autenticar el servicio auxiliar de IA.", "warn");
     return;
   }
+  assistant.stop(); // Libera el micrófono si el asistente estaba escuchando
   if (audioManager.isRecording()) {
     audioManager.stop();
   } else {
@@ -220,6 +277,7 @@ ui.el.btnReject.addEventListener("click", () => {
 });
 
 ui.el.btnStopDirect.addEventListener("click", async () => {
+  assistant.stop();
   audioManager.cancel();
   const res = await controller.stopDirect("Botón STOP DIRECTO (13)");
   if (res?.latencyMs !== undefined) ui.setLatency(res.latencyMs);
@@ -248,9 +306,10 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// --- Failsafe al ocultar pestaña / bloquear teléfono ---
+
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    assistant.stop();
     audioManager.cancel();
     if (controller.realMode) {
       controller.stopDirect("Pestaña oculta o pantalla bloqueada");
@@ -264,3 +323,23 @@ ui.log(`Control por Voz IA listo. Palabra clave: "${CONFIG.WAKE_WORD}". Arranca 
 ui.setIaStatus("warn", "Gemini");
 checkHealth();
 setInterval(checkHealth, CONFIG.HEALTH_POLL_MS);
+
+// --- Asistente inteligente: botón de encendido/apagado y control de voz ---
+ui.el.btnToggleAssistant.addEventListener("click", () => {
+  if (!state.user) {
+    ui.log("Inicia sesión primero para usar el asistente inteligente.", "warn");
+    return;
+  }
+  if (assistant.isActive()) {
+    assistant.stop();
+    ui.log("Asistente inteligente detenido.", "info");
+  } else {
+    audioManager.cancel(); // libera el micrófono si estaba grabando manual
+    assistant.start();
+    ui.log('Asistente inteligente activo. Di "Dora" seguido de un comando.', "ok");
+  }
+});
+
+ui.el.chkAssistantVoice.addEventListener("change", (e) => {
+  assistant.setVoiceReply(e.target.checked);
+});

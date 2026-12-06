@@ -41,6 +41,12 @@ export class UI {
       badgeLatency: document.getElementById("badgeLatency"),
       btnClearLog: document.getElementById("btnClearLog"),
       consoleLog: document.getElementById("consoleLog"),
+
+
+      badgeAssistantState: document.getElementById("badgeAssistantState"),
+      txtAssistantLive: document.getElementById("txtAssistantLive"),
+      btnToggleAssistant: document.getElementById("btnToggleAssistant"),
+      chkAssistantVoice: document.getElementById("chkAssistantVoice"),
     };
   }
 
@@ -186,5 +192,24 @@ export class UI {
 
   clearLog() {
     this.el.consoleLog.replaceChildren();
+  }
+
+  setAssistantState(state) {
+    const map = {
+      idle: ["Inactivo", "badge text-bg-secondary", "🤖 Activar Asistente \"Dora\"", false],
+      listening: ["Escuchando...", "badge text-bg-info", "⏹ Detener Asistente", true],
+      processing: ["Interpretando...", "badge text-bg-warning", "⏹ Detener Asistente", true],
+    };
+    const [label, badgeClass, btnText, active] = map[state] || map.idle;
+    this.el.badgeAssistantState.textContent = label;
+    this.el.badgeAssistantState.className = badgeClass;
+    this.el.btnToggleAssistant.textContent = btnText;
+    this.el.btnToggleAssistant.classList.toggle("btn-danger", active);
+    this.el.btnToggleAssistant.classList.toggle("btn-info", !active);
+    this.el.btnToggleAssistant.classList.toggle("recording-pulse", state === "listening");
+  }
+
+  setAssistantLive(text) {
+    this.el.txtAssistantLive.textContent = text;
   }
 }
